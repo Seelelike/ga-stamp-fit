@@ -18,4 +18,4 @@
 
 纹理强度设为 0% 时只保留轮廓，提高强度可保留更多明暗纹路。层数越多通常越耗时。Q 越高、RMSE 越低，说明像素误差越小。
 
-水滴素材来自 [OpenMoji](https://openmoji.org/library/emoji-1F4A7/)，由 OpenMoji contributors 创作，遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，原项目文件仅改名。卡通头像取自课程项目示例。
+水滴素材来自 [OpenMoji](https://openmoji.org/library/emoji-1F4A7/)，由 OpenMoji contributors 创作，遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
