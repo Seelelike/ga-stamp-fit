@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GA Stamp Fit · 遗传算法纹理印章图像拟合</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d27;
+      --panel-alt: #1e2633;
+      --border: #2b3546;
+      --text: #e8edf5;
+      --muted: #93a1b8;
+      --accent: #4f8cff;
+      --accent-hover: #6ba0ff;
+      --ok: #2ecc71;
+      --warn: #f5a623;
+      --err: #ff5c6c;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top right, #1a2438 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 22px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.42rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .controls-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: minmax(210px, 1fr) minmax(210px, 1fr) 130px auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .params-row {
+      display: grid;
+      grid-template-columns: minmax(200px, 1.3fr) minmax(150px, 1fr) minmax(160px, 1fr);
+      gap: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      align-items: center;
+    }
+
+    @media (max-width: 960px) {
+      .controls-row,
+      .params-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: #c4d1e6;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="file"],
+    input[type="number"],
+    select {
+      width: 100%;
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="file"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--panel-alt);
+      color: var(--text);
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s, transform 0.08s;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #273245;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    #run {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      min-width: 108px;
+    }
+
+    #run:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .status-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    #status::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    #status[data-state="idle"]::before { background: var(--muted); }
+    #status[data-state="running"]::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    #status[data-state="done"]::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    #status[data-state="error"]::before { background: var(--err); box-shadow: 0 0 8px var(--err); }
+    #status[data-state="error"] { color: #ff949e; }
+
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .metrics strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: var(--panel-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #48d1cc);
+      transition: width 0.08s linear;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: 185px 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .canvas-box {
+      width: 100%;
+      min-height: 200px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b0e14;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      padding: 8px;
+    }
+
+    .canvas-box.checker {
+      min-height: 150px;
+      background-color: #202836;
+      background-image:
+        linear-gradient(45deg, #2b3548 25%, transparent 25%),
+        linear-gradient(-45deg, #2b3548 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2b3548 75%),
+        linear-gradient(-45deg, transparent 75%, #2b3548 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .canvas-box canvas {
+      max-width: 100%;
+      max-height: 480px;
+      width: auto;
+      height: auto;
+      display: block;
+      image-rendering: auto;
+      border-radius: 4px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>遗传算法纹理印章图像拟合 (GA Stamp Fit)</h1>
+        <p>利用印章 A 的亮度纹理调制着色（保留描边与内部纹路），结合两阶段多分辨率遗传算法还原目标图 B 细节。</p>
+      </div>
+    </header>
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:12px 0">
+      <button type="button" id="demo">载入示例</button>
+      <span>水滴 × 卡通头像 · 图片仅在本机处理</span>
+      <a id="offline" href="https://github.com/Seelelike/ga-stamp-fit/archive/refs/heads/main.zip">下载离线包</a>
+      <a href="https://github.com/Seelelike/ga-stamp-fit#readme">使用说明</a>
+    </div>
+
+    <section class="controls-panel">
+      <div class="controls-row">
+        <div class="field">
+          <label for="input-a">
+            <span>透明印章 A (PNG / SVG)</span>
+            <span class="badge" id="meta-a">未加载</span>
+          </label>
+          <input id="input-a" type="file" accept=".png,.svg,image/png,image/svg+xml" />
+        </div>
+
+        <div class="field">
+          <label for="input-b">
+            <span>目标图像 B (PNG / JPEG)</span>
+            <span class="badge" id="meta-b">未加载</span>
+          </label>
+          <input id="input-b" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" />
+        </div>
+
+        <div class="field">
+          <label for="seed">
+            <span>随机种子</span>
+            <span class="badge">可复现</span>
+          </label>
+          <input id="seed" type="number" step="1" value="17" />
+        </div>
+
+        <div class="actions">
+          <button id="run" type="button" disabled>开始拟合</button>
+          <button id="export-json" type="button" disabled>导出 JSON</button>
+          <button id="export-png" type="button" disabled>导出 PNG</button>
+        </div>
+      </div>
+
+      <div class="params-row">
+        <div class="field">
+          <label for="texture-strength">
+            <span>印章纹理保留强度（亮度调制）</span>
+            <span class="badge" id="texture-val">50%</span>
+          </label>
+          <input id="texture-strength" type="range" min="0" max="100" step="5" value="50" />
+        </div>
+
+        <div class="field">
+          <label for="max-layers">
+            <span>最大图层数</span>
+            <span class="badge">更多层=更精细</span>
+          </label>
+          <select id="max-layers">
+            <option value="256">256 层（快速）</option>
+            <option value="512" selected>512 层（推荐）</option>
+            <option value="768">768 层（高细节）</option>
+            <option value="1024">1024 层（极致细节）</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="min-size-denom">
+            <span>最小印章笔触</span>
+            <span class="badge">细节粒度</span>
+          </label>
+          <select id="min-size-denom">
+            <option value="64">L / 64（较粗）</option>
+            <option value="128" selected>L / 128（精细推荐）</option>
+            <option value="192">L / 192（超细笔触）</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="status-bar">
+      <div id="status" data-state="idle">请上传透明印章 A 与目标图像 B</div>
+      <div class="metrics">
+        <span>质量 Q: <strong id="metric-q">-</strong></span>
+        <span>RMSE: <strong id="metric-rmse">-</strong></span>
+        <span>图层数: <strong id="metric-layers">-</strong></span>
+        <span>耗时: <strong id="metric-ms">-</strong></span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="card">
+        <div class="card-header">
+          <span>印章 A 纹理</span>
+          <span class="badge" id="stamp-dim">-</span>
+        </div>
+        <div class="canvas-box checker">
+          <canvas id="canvas-a" hidden></canvas>
+          <div class="placeholder" id="ph-a">等待上传印章 A</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span>目标图 B (评分画布)</span>
+          <span class="badge" id="target-dim">-</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-b" hidden></canvas>
+          <div class="placeholder" id="ph-b">等待上传目标图 B</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span>遗传算法拟合结果</span>
+          <span class="badge" id="result-dim">-</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-out" hidden></canvas>
+          <div class="placeholder" id="ph-out">点击“开始拟合”生成结果</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Embedded Genetic Algorithm Web Worker Source -->
+  <script id="ga-worker-src" type="text/plain">
+// Genetic Algorithm Stamp-Fitting Solver (Luminance-Textured, Multi-Resolution)
+// Implements Option 1 (Luminance / Multiply Tint) + Two-Stage Coarse-to-Fine GA:
+//   [GA Step 1] Population Initialization (hotspot + error/edge-weighted + uniform)
+//   [GA Step 2] Fitness Evaluation (exact closed-form optimal RGB & -deltaE)
+//   [GA Step 3] Fitness Selection (tournament selection + elitism)
+//   [GA Step 4] Crossover (blend / circular angle crossover)
+//   [GA Step 5] Mutation (adaptive multi-scale Gaussian perturbation)
+//   [GA Step 6] Generational Update (elites + offspring + random immigrants)
+//   [GA Step 7] Deterministic Stopping & Best-So-Far Tracking
+
+"use strict";
+
+const WORK_COARSE = 128;
+const WORK_FINE = 256;
+const MAX_STAMP_LONG = 72;
+const POP_SIZE = 22;
+const ELITE_COUNT = 3;
+const IMMIGRANT_COUNT = 2;
+const TOURNAMENT_K = 3;
+const MAX_GENS_PER_LAYER = 10;
+const LAYER_STAGNATE_GENS = 3;
+const GLOBAL_STAGNATE_LAYERS = 12;
+const CROSSOVER_RATE = 0.75;
+const TWO_PI = Math.PI * 2;
+const FP_SHIFT = 16;
+const FP_SCALE = 65536;
+
+function createRng(seed) {
+  let a = (Math.trunc(seed) | 0) >>> 0;
+  let spare = null;
+  function rand() {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randn() {
+    if (spare !== null) {
+      const v = spare;
+      spare = null;
+      return v;
+    }
+    let u = 0;
+    while (u <= 1e-12) u = rand();
+    const v = rand();
+    const mag = Math.sqrt(-2 * Math.log(u));
+    spare = mag * Math.sin(TWO_PI * v);
+    return mag * Math.cos(TWO_PI * v);
+  }
+  return { rand, randn };
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function wrapAngle(a) {
+  a %= TWO_PI;
+  return a < 0 ? a + TWO_PI : a;
+}
+
+function downsampleTarget(target, w, h, sw, sh) {
+  if (sw === w && sh === h) return new Uint8Array(target);
+  const out = new Uint8Array(sw * sh * 3);
+  const sx = w / sw;
+  const sy = h / sh;
+  for (let py = 0; py < sh; py++) {
+    const y0 = Math.floor(py * sy);
+    const y1 = Math.min(h, Math.max(y0 + 1, Math.ceil((py + 1) * sy)));
+    for (let px = 0; px < sw; px++) {
+      const x0 = Math.floor(px * sx);
+      const x1 = Math.min(w, Math.max(x0 + 1, Math.ceil((px + 1) * sx)));
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      for (let y = y0; y < y1; y++) {
+        let idx = (y * w + x0) * 3;
+        for (let x = x0; x < x1; x++, idx += 3) {
+          sr += target[idx];
+          sg += target[idx + 1];
+          sb += target[idx + 2];
+          cnt++;
+        }
+      }
+      const o = (py * sw + px) * 3;
+      out[o] = Math.round(sr / cnt);
+      out[o + 1] = Math.round(sg / cnt);
+      out[o + 2] = Math.round(sb / cnt);
+    }
+  }
+  return out;
+}
+
+function computeEdgeBoost(tgt, sw, sh) {
+  const n = sw * sh;
+  const gray = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p3 = i * 3;
+    gray[i] = 0.299 * tgt[p3] + 0.587 * tgt[p3 + 1] + 0.114 * tgt[p3 + 2];
+  }
+  const grad = new Float32Array(n);
+  let maxG = 1e-6;
+  for (let y = 1; y < sh - 1; y++) {
+    const r0 = (y - 1) * sw;
+    const r1 = y * sw;
+    const r2 = (y + 1) * sw;
+    for (let x = 1; x < sw - 1; x++) {
+      const gx =
+        -gray[r0 + x - 1] + gray[r0 + x + 1] -
+        2 * gray[r1 + x - 1] + 2 * gray[r1 + x + 1] -
+        gray[r2 + x - 1] + gray[r2 + x + 1];
+      const gy =
+        -gray[r0 + x - 1] - 2 * gray[r0 + x] - gray[r0 + x + 1] +
+        gray[r2 + x - 1] + 2 * gray[r2 + x] + gray[r2 + x + 1];
+      const g = Math.hypot(gx, gy);
+      grad[r1 + x] = g;
+      if (g > maxG) maxG = g;
+    }
+  }
+  const boost = new Float32Array(n);
+  const invMax = 1 / maxG;
+  for (let i = 0; i < n; i++) {
+    boost[i] = 1 + 1.4 * Math.sqrt(grad[i] * invMax);
+  }
+  return boost;
+}
+
+function prepareStamp(alpha, lumaIn, aw, ah, textureStrength) {
+  const maxDim = Math.max(aw, ah);
+  const gamma = clamp(textureStrength, 0, 1);
+  let saw = aw;
+  let sah = ah;
+  let mask;
+  let lum;
+
+  if (maxDim <= MAX_STAMP_LONG) {
+    mask = new Float32Array(aw * ah);
+    lum = new Float32Array(aw * ah);
+    for (let i = 0; i < alpha.length; i++) {
+      mask[i] = alpha[i] / 255;
+      const baseL = lumaIn ? lumaIn[i] : 1;
+      lum[i] = 1 - gamma * (1 - baseL);
+    }
+  } else {
+    const scale = MAX_STAMP_LONG / maxDim;
+    saw = Math.max(1, Math.round(aw * scale));
+    sah = Math.max(1, Math.round(ah * scale));
+    mask = new Float32Array(saw * sah);
+    lum = new Float32Array(saw * sah);
+    const sx = aw / saw;
+    const sy = ah / sah;
+    for (let py = 0; py < sah; py++) {
+      const y0 = Math.floor(py * sy);
+      const y1 = Math.min(ah, Math.max(y0 + 1, Math.ceil((py + 1) * sy)));
+      for (let px = 0; px < saw; px++) {
+        const x0 = Math.floor(px * sx);
+        const x1 = Math.min(aw, Math.max(x0 + 1, Math.ceil((px + 1) * sx)));
+        let sumA = 0, sumAL = 0, cnt = 0;
+        for (let y = y0; y < y1; y++) {
+          let idx = y * aw + x0;
+          for (let x = x0; x < x1; x++, idx++) {
+            const a = alpha[idx];
+            sumA += a;
+            if (a > 0) {
+              const baseL = lumaIn ? lumaIn[idx] : 1;
+              sumAL += a * (1 - gamma * (1 - baseL));
+            }
+            cnt++;
+          }
+        }
+        const o = py * saw + px;
+        mask[o] = sumA / (cnt * 255);
+        lum[o] = sumA > 0 ? sumAL / sumA : 1;
+      }
+    }
+  }
+
+  const normDim = Math.max(saw, sah);
+  const oxList = [];
+  const oyList = [];
+  for (let t = 0; t < sah; t++) {
+    for (let u = 0; u < saw; u++) {
+      if (mask[t * saw + u] > 0.05) {
+        oxList.push((u + 0.5 - saw * 0.5) / normDim);
+        oyList.push((t + 0.5 - sah * 0.5) / normDim);
+      }
+    }
+  }
+  if (oxList.length === 0) {
+    for (let t = 0; t < sah; t++) {
+      for (let u = 0; u < saw; u++) {
+        if (mask[t * saw + u] > 0) {
+          oxList.push((u + 0.5 - saw * 0.5) / normDim);
+          oyList.push((t + 0.5 - sah * 0.5) / normDim);
+        }
+      }
+    }
+  }
+
+  return {
+    saw,
+    sah,
+    mask,
+    lum,
+    opaqueOx: new Float32Array(oxList),
+    opaqueOy: new Float32Array(oyList),
+  };
+}
+
+function fit(data) {
+  const {
+    w,
+    h,
+    aw,
+    ah,
+    alpha,
+    luma = null,
+    target,
+    seed,
+    reportProgress = false,
+    textureStrength = 1.0,
+    maxLayers = 512,
+    minSizeRatio = 1 / 128,
+    maxSizeRatio = 1 / 4,
+  } = data;
+
+  const { rand, randn } = createRng(seed);
+  const L = Math.max(w, h);
+  const minSize = Math.max(2, L * minSizeRatio);
+  const maxSize = Math.max(minSize, L * maxSizeRatio);
+  const xMax = w - 1e-4;
+  const yMax = h - 1e-4;
+
+  const { saw, sah, mask, lum, opaqueOx, opaqueOy } = prepareStamp(
+    alpha,
+    luma,
+    aw,
+    ah,
+    textureStrength
+  );
+  const sMaxDim = Math.max(saw, sah);
+  const halfAw = saw * 0.5;
+  const halfAh = sah * 0.5;
+  const maskDiagHalf = Math.hypot(saw, sah) * 0.5;
+  const opaqueCount = opaqueOx.length;
+
+  function createWorkGrid(workLong, useEdgeBoost) {
+    const workScale = Math.min(1, workLong / L);
+    const sw = Math.max(1, Math.round(w * workScale));
+    const sh = Math.max(1, Math.round(h * workScale));
+    const stepX = w / sw;
+    const stepY = h / sh;
+    const maxStep = Math.max(stepX, stepY);
+    const tgt = downsampleTarget(target, w, h, sw, sh);
+    const cur = new Uint8Array(sw * sh * 3).fill(255);
+    const nPix = sw * sh;
+    const edgeBoost = useEdgeBoost ? computeEdgeBoost(tgt, sw, sh) : null;
+    const pixErr = new Float64Array(nPix);
+    const sampW = new Float64Array(nPix);
+    const rowSamp = new Float64Array(sh);
+
+    let totalErr = 0;
+    let totalSamp = 0;
+    let meanR = 0, meanG = 0, meanB = 0;
+
+    for (let py = 0; py < sh; py++) {
+      let rSamp = 0;
+      for (let px = 0; px < sw; px++) {
+        const idx = py * sw + px;
+        const p3 = idx * 3;
+        const tr = tgt[p3], tg = tgt[p3 + 1], tb = tgt[p3 + 2];
+        meanR += tr; meanG += tg; meanB += tb;
+        const dr = tr - 255, dg = tg - 255, db = tb - 255;
+        const e = dr * dr + dg * dg + db * db;
+        pixErr[idx] = e;
+        totalErr += e;
+        const swVal = edgeBoost ? e * edgeBoost[idx] : e;
+        sampW[idx] = swVal;
+        rSamp += swVal;
+      }
+      rowSamp[py] = rSamp;
+      totalSamp += rSamp;
+    }
+
+    meanR /= nPix; meanG /= nPix; meanB /= nPix;
+    let e0 = 0;
+    for (let i = 0; i < nPix; i++) {
+      const p3 = i * 3;
+      const dr = tgt[p3] - meanR, dg = tgt[p3 + 1] - meanG, db = tgt[p3 + 2] - meanB;
+      e0 += dr * dr + dg * dg + db * db;
+    }
+
+    return {
+      sw, sh, stepX, stepY, maxStep, nPix,
+      tgt, cur, edgeBoost, pixErr, sampW, rowSamp,
+      totalErr, totalSamp, e0, meanR, meanG, meanB,
+    };
+  }
+
+  let grid = createWorkGrid(WORK_COARSE, false);
+
+  if (grid.totalErr === 0) {
+    return [{
+      x: clamp(w * 0.5, 0, xMax),
+      y: clamp(h * 0.5, 0, yMax),
+      size: minSize,
+      angle: 0,
+      rgb: [255, 255, 255],
+      opacity: 1,
+    }];
+  }
+
+  function sampleErrorPoint() {
+    if (grid.totalSamp <= 1e-9) return [rand() * xMax, rand() * yMax];
+    let r = rand() * grid.totalSamp;
+    let py = grid.sh - 1;
+    for (let y = 0; y < grid.sh; y++) {
+      r -= grid.rowSamp[y];
+      if (r <= 0) { py = y; break; }
+    }
+    let c = rand() * grid.rowSamp[py];
+    let px = grid.sw - 1;
+    const rowOff = py * grid.sw;
+    for (let x = 0; x < grid.sw; x++) {
+      c -= grid.sampW[rowOff + x];
+      if (c <= 0) { px = x; break; }
+    }
+    return [
+      clamp((px + rand()) * grid.stepX, 0, xMax),
+      clamp((py + rand()) * grid.stepY, 0, yMax),
+    ];
+  }
+
+  function sampleHotspotPoint() {
+    let bestW = -1, bestPx = 0, bestPy = 0;
+    for (let k = 0; k < 6; k++) {
+      if (grid.totalSamp <= 1e-9) break;
+      let r = rand() * grid.totalSamp;
+      let py = grid.sh - 1;
+      for (let y = 0; y < grid.sh; y++) {
+        r -= grid.rowSamp[y];
+        if (r <= 0) { py = y; break; }
+      }
+      let c = rand() * grid.rowSamp[py];
+      let px = grid.sw - 1;
+      const rowOff = py * grid.sw;
+      for (let x = 0; x < grid.sw; x++) {
+        c -= grid.sampW[rowOff + x];
+        if (c <= 0) { px = x; break; }
+      }
+      const wv = grid.sampW[rowOff + px];
+      if (wv > bestW) { bestW = wv; bestPx = px; bestPy = py; }
+    }
+    return [
+      clamp((bestPx + rand()) * grid.stepX, 0, xMax),
+      clamp((bestPy + rand()) * grid.stepY, 0, yMax),
+    ];
+  }
+
+  function placeOpaqueOn(ex, ey, size, angle) {
+    const oi = (rand() * opaqueCount) | 0;
+    const ox = opaqueOx[oi];
+    const oy = opaqueOy[oi];
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    return [
+      clamp(ex - (ox * ca - oy * sa) * size, 0, xMax),
+      clamp(ey - (ox * sa + oy * ca) * size, 0, yMax),
+    ];
+  }
+
+  // [GA Step 2: Fitness Evaluation]
+  function evaluateIndividual(ind) {
+    const x = ind.x, y = ind.y, size = ind.size, angle = ind.angle, op = ind.opacity;
+    const { sw, sh, stepX, stepY, maxStep, tgt, cur } = grid;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const k = sMaxDim / size;
+    const kc = k * c, ks = k * s;
+    const radius = maskDiagHalf / k + maxStep;
+
+    const pyStart = Math.max(0, Math.floor((y - radius) / stepY));
+    const pyEnd = Math.min(sh - 1, Math.ceil((y + radius) / stepY));
+    const duDx = stepX * kc;
+    const dtDx = -stepX * ks;
+    const duFix = Math.round(duDx * FP_SCALE);
+    const dtFix = Math.round(dtDx * FP_SCALE);
+    const xBase = 0.5 * stepX - x;
+
+    let sumW2 = 0;
+    let sumBr = 0, sumBg = 0, sumBb = 0;
+    let sumK = 0;
+
+    for (let py = pyStart; py <= pyEnd; py++) {
+      const dy = (py + 0.5) * stepY - y;
+      const u0 = xBase * kc + dy * ks + halfAw;
+      const t0 = -xBase * ks + dy * kc + halfAh;
+
+      let lo = 0, hi = sw - 1;
+      if (duDx > 1e-9) {
+        const l = Math.ceil(-u0 / duDx);
+        const h2 = Math.floor((saw - 1e-6 - u0) / duDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (duDx < -1e-9) {
+        const l = Math.ceil((saw - 1e-6 - u0) / duDx);
+        const h2 = Math.floor(-u0 / duDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (u0 < 0 || u0 >= saw) {
+        continue;
+      }
+
+      if (dtDx > 1e-9) {
+        const l = Math.ceil(-t0 / dtDx);
+        const h2 = Math.floor((sah - 1e-6 - t0) / dtDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (dtDx < -1e-9) {
+        const l = Math.ceil((sah - 1e-6 - t0) / dtDx);
+        const h2 = Math.floor(-t0 / dtDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (t0 < 0 || t0 >= sah) {
+        continue;
+      }
+
+      if (lo > hi) continue;
+
+      let uFix = Math.round((u0 + lo * duDx) * FP_SCALE);
+      let tFix = Math.round((t0 + lo * dtDx) * FP_SCALE);
+
+      while (lo <= hi) {
+        const u = uFix >> FP_SHIFT, t = tFix >> FP_SHIFT;
+        if (u >= 0 && u < saw && t >= 0 && t < sah) break;
+        lo++;
+        uFix += duFix;
+        tFix += dtFix;
+      }
+      if (lo > hi) continue;
+
+      let len = hi - lo;
+      while (len >= 0) {
+        const ue = (uFix + len * duFix) >> FP_SHIFT;
+        const te = (tFix + len * dtFix) >> FP_SHIFT;
+        if (ue >= 0 && ue < saw && te >= 0 && te < sah) break;
+        len--;
+      }
+      if (len < 0) continue;
+
+      let idx = py * sw + lo;
+      let p3 = idx * 3;
+      const endIdx = idx + len;
+
+      for (; idx <= endIdx; idx++, p3 += 3, uFix += duFix, tFix += dtFix) {
+        const sIdx = (tFix >> FP_SHIFT) * saw + (uFix >> FP_SHIFT);
+        const m = mask[sIdx];
+        if (m === 0) continue;
+        const a = m * op;
+        const wp = a * lum[sIdx];
+        sumW2 += wp * wp;
+
+        const cr = cur[p3], cg = cur[p3 + 1], cb = cur[p3 + 2];
+        const dr = tgt[p3] - cr, dg = tgt[p3 + 1] - cg, db = tgt[p3 + 2] - cb;
+        const acr = a * cr, acg = a * cg, acb = a * cb;
+        const yr = dr + acr, yg = dg + acg, yb = db + acb;
+
+        sumBr += wp * yr;
+        sumBg += wp * yg;
+        sumBb += wp * yb;
+        sumK += acr * (dr + yr) + acg * (dg + yg) + acb * (db + yb);
+      }
+    }
+
+    if (sumW2 <= 1e-9) {
+      ind.r = 0; ind.g = 0; ind.b = 0;
+      ind.fitness = -sumK;
+      return ind.fitness;
+    }
+
+    const r = clamp(Math.round(sumBr / sumW2), 0, 255);
+    const g = clamp(Math.round(sumBg / sumW2), 0, 255);
+    const b = clamp(Math.round(sumBb / sumW2), 0, 255);
+    const deltaE =
+      sumW2 * (r * r + g * g + b * b) -
+      2 * (sumBr * r + sumBg * g + sumBb * b) +
+      sumK;
+
+    ind.r = r; ind.g = g; ind.b = b; ind.fitness = -deltaE;
+    return ind.fitness;
+  }
+
+  function applyLayerToGrid(gState, layer) {
+    const x = layer.x, y = layer.y, size = layer.size, angle = layer.angle, op = layer.opacity;
+    const r = layer.rgb ? layer.rgb[0] : layer.r;
+    const g = layer.rgb ? layer.rgb[1] : layer.g;
+    const b = layer.rgb ? layer.rgb[2] : layer.b;
+    const { sw, sh, stepX, stepY, maxStep, tgt, cur, edgeBoost, pixErr, sampW, rowSamp } = gState;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const k = sMaxDim / size;
+    const kc = k * c, ks = k * s;
+    const radius = maskDiagHalf / k + maxStep;
+
+    const pyStart = Math.max(0, Math.floor((y - radius) / stepY));
+    const pyEnd = Math.min(sh - 1, Math.ceil((y + radius) / stepY));
+    const duDx = stepX * kc, dtDx = -stepX * ks;
+    const xBase = 0.5 * stepX - x;
+
+    let realDeltaE = 0;
+
+    for (let py = pyStart; py <= pyEnd; py++) {
+      const dy = (py + 0.5) * stepY - y;
+      const u0 = xBase * kc + dy * ks + halfAw;
+      const t0 = -xBase * ks + dy * kc + halfAh;
+
+      let lo = 0, hi = sw - 1;
+      if (duDx > 1e-9) {
+        const l = Math.ceil(-u0 / duDx);
+        const h2 = Math.floor((saw - 1e-7 - u0) / duDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (duDx < -1e-9) {
+        const l = Math.ceil((saw - 1e-7 - u0) / duDx);
+        const h2 = Math.floor(-u0 / duDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (u0 < 0 || u0 >= saw) {
+        continue;
+      }
+
+      if (dtDx > 1e-9) {
+        const l = Math.ceil(-t0 / dtDx);
+        const h2 = Math.floor((sah - 1e-7 - t0) / dtDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (dtDx < -1e-9) {
+        const l = Math.ceil((sah - 1e-7 - t0) / dtDx);
+        const h2 = Math.floor(-t0 / dtDx);
+        if (l > lo) lo = l;
+        if (h2 < hi) hi = h2;
+      } else if (t0 < 0 || t0 >= sah) {
+        continue;
+      }
+
+      if (lo > hi) continue;
+
+      let uCur = u0 + lo * duDx;
+      let tCur = t0 + lo * dtDx;
+      let idx = py * sw + lo;
+      let p3 = idx * 3;
+      let rowSampDelta = 0;
+
+      for (let px = lo; px <= hi; px++, uCur += duDx, tCur += dtDx, idx++, p3 += 3) {
+        if (uCur < 0 || uCur >= saw || tCur < 0 || tCur >= sah) continue;
+        const sIdx = (tCur | 0) * saw + (uCur | 0);
+        const m = mask[sIdx];
+        if (m === 0) continue;
+
+        const a = m * op;
+        const oma = 1 - a;
+        const wp = a * lum[sIdx];
+        const nr = Math.round(cur[p3] * oma + r * wp);
+        const ng = Math.round(cur[p3 + 1] * oma + g * wp);
+        const nb = Math.round(cur[p3 + 2] * oma + b * wp);
+        cur[p3] = nr; cur[p3 + 1] = ng; cur[p3 + 2] = nb;
+
+        const dr = tgt[p3] - nr, dg = tgt[p3 + 1] - ng, db = tgt[p3 + 2] - nb;
+        const newE = dr * dr + dg * dg + db * db;
+        realDeltaE += newE - pixErr[idx];
+        pixErr[idx] = newE;
+
+        const newSW = edgeBoost ? newE * edgeBoost[idx] : newE;
+        rowSampDelta += newSW - sampW[idx];
+        sampW[idx] = newSW;
+      }
+
+      rowSamp[py] = Math.max(0, rowSamp[py] + rowSampDelta);
+      gState.totalSamp = Math.max(0, gState.totalSamp + rowSampDelta);
+    }
+
+    gState.totalErr = Math.max(0, gState.totalErr + realDeltaE);
+    return realDeltaE;
+  }
+
+  function currentLayerMaxSize(layerIdx) {
+    const progress = layerIdx / Math.max(1, maxLayers - 1);
+    if (progress < 0.35) return maxSize;
+    const fineT = (progress - 0.35) / 0.65;
+    const targetEndMax = Math.max(minSize * 3.5, L / 14);
+    const logHi = Math.log(maxSize);
+    const logLo = Math.log(Math.min(maxSize, targetEndMax));
+    return Math.exp(logHi + fineT * (logLo - logHi));
+  }
+
+  function fillRandomIndividual(out, mode, layerIndex, curMaxSize) {
+    const progress = layerIndex / Math.max(1, maxLayers);
+    const angle = rand() * TWO_PI;
+    const logMinS = Math.log(minSize);
+    const logCurMaxS = Math.log(curMaxSize);
+
+    let size;
+    const sr = rand();
+    if (sr < 0.25 * (1 - 0.6 * progress)) {
+      size = curMaxSize * (0.82 + 0.18 * rand());
+    } else if (sr < 0.65) {
+      const bias = Math.pow(rand(), 0.7 + 0.9 * progress);
+      size = Math.exp(logCurMaxS - bias * (logCurMaxS - logMinS));
+    } else {
+      size = Math.exp(logMinS + rand() * (logCurMaxS - logMinS));
+    }
+    size = clamp(size, minSize, curMaxSize);
+
+    let x, y;
+    if (mode === "uniform") {
+      x = rand() * xMax;
+      y = rand() * yMax;
+    } else {
+      const pt = mode === "hotspot" ? sampleHotspotPoint() : sampleErrorPoint();
+      const placed = placeOpaqueOn(pt[0], pt[1], size, angle);
+      x = placed[0]; y = placed[1];
+    }
+
+    out.x = x;
+    out.y = y;
+    out.size = size;
+    out.angle = angle;
+    out.opacity = rand() < 0.55 ? 1 : clamp(0.2 + 0.8 * rand(), 0.08, 1);
+    evaluateIndividual(out);
+    return out;
+  }
+
+  function copyInd(dst, src) {
+    dst.x = src.x; dst.y = src.y; dst.size = src.size;
+    dst.angle = src.angle; dst.opacity = src.opacity;
+    dst.r = src.r; dst.g = src.g; dst.b = src.b; dst.fitness = src.fitness;
+  }
+
+  // [GA Step 3: Fitness Selection]
+  function tournamentSelect(pop) {
+    let best = pop[(rand() * POP_SIZE) | 0];
+    for (let k = 1; k < TOURNAMENT_K; k++) {
+      const cand = pop[(rand() * POP_SIZE) | 0];
+      if (cand.fitness > best.fitness) best = cand;
+    }
+    return best;
+  }
+
+  // [GA Step 4: Crossover]
+  function crossoverInto(out, p1, p2, curMaxSize) {
+    if (rand() >= CROSSOVER_RATE) {
+      out.x = p1.x; out.y = p1.y; out.size = p1.size;
+      out.angle = p1.angle; out.opacity = p1.opacity;
+      return;
+    }
+    const ax = -0.15 + 1.3 * rand();
+    const ay = -0.15 + 1.3 * rand();
+    const as = rand();
+    const aa = rand();
+    const ao = rand();
+
+    let da = p2.angle - p1.angle;
+    if (da > Math.PI) da -= TWO_PI;
+    else if (da < -Math.PI) da += TWO_PI;
+
+    out.x = clamp(p1.x + ax * (p2.x - p1.x), 0, xMax);
+    out.y = clamp(p1.y + ay * (p2.y - p1.y), 0, yMax);
+    out.size = clamp(
+      Math.exp(Math.log(p1.size) * (1 - as) + Math.log(p2.size) * as),
+      minSize,
+      curMaxSize
+    );
+    out.angle = wrapAngle(p1.angle + aa * da);
+    out.opacity = clamp(p1.opacity * (1 - ao) + p2.opacity * ao, 0.08, 1);
+  }
+
+  // [GA Step 5: Mutation]
+  function mutateInPlace(ind, gen, curMaxSize) {
+    const decay = Math.pow(0.76, gen);
+    const posSigma = Math.max(grid.maxStep * 0.5, ind.size * 0.35 * decay);
+
+    if (rand() < 0.85) {
+      const jump = rand() < 0.12 ? L * 0.06 * decay : posSigma;
+      ind.x = clamp(ind.x + randn() * jump, 0, xMax);
+      ind.y = clamp(ind.y + randn() * jump, 0, yMax);
+    }
+    if (rand() < 0.65) {
+      ind.size = clamp(ind.size * Math.exp(randn() * 0.35 * decay), minSize, curMaxSize);
+    }
+    if (rand() < 0.65) {
+      ind.angle = wrapAngle(ind.angle + randn() * 0.65 * decay);
+    }
+    if (rand() < 0.45) {
+      if (rand() < 0.25) ind.opacity = 1;
+      else ind.opacity = clamp(ind.opacity + randn() * 0.25 * decay, 0.08, 1);
+    }
+  }
+
+  let pop = new Array(POP_SIZE);
+  let nextPop = new Array(POP_SIZE);
+  for (let i = 0; i < POP_SIZE; i++) {
+    pop[i] = { x: 0, y: 0, size: minSize, angle: 0, opacity: 1, r: 128, g: 128, b: 128, fitness: 0 };
+    nextPop[i] = { x: 0, y: 0, size: minSize, angle: 0, opacity: 1, r: 128, g: 128, b: 128, fitness: 0 };
+  }
+  const layerBest = { x: 0, y: 0, size: minSize, angle: 0, opacity: 1, r: 128, g: 128, b: 128, fitness: 0 };
+
+  function sortPop(arr) {
+    for (let i = 1; i < POP_SIZE; i++) {
+      const item = arr[i];
+      const fitVal = item.fitness;
+      let j = i - 1;
+      while (j >= 0 && arr[j].fitness < fitVal) {
+        arr[j + 1] = arr[j];
+        j--;
+      }
+      arr[j + 1] = item;
+    }
+  }
+
+  const layers = [];
+  const coarseSwitchLayer = L > WORK_COARSE ? Math.round(maxLayers * 0.35) : maxLayers;
+  let bestTotalErr = grid.totalErr;
+  let bestLayerCount = 0;
+  let globalStagnate = 0;
+
+  for (let layerIdx = 0; layerIdx < maxLayers; layerIdx++) {
+    if (layerIdx === coarseSwitchLayer && L > WORK_COARSE) {
+      const fineGrid = createWorkGrid(WORK_FINE, true);
+      for (let i = 0; i < layers.length; i++) {
+        applyLayerToGrid(fineGrid, layers[i]);
+      }
+      grid = fineGrid;
+      bestTotalErr = grid.totalErr;
+      bestLayerCount = layers.length;
+      globalStagnate = 0;
+    }
+
+    const curMaxSize = currentLayerMaxSize(layerIdx);
+
+    // [GA Step 1: Population Initialization]
+    for (let i = 0; i < POP_SIZE; i++) {
+      const mode = i < 4 ? "hotspot" : i < POP_SIZE - 3 ? "error" : "uniform";
+      fillRandomIndividual(pop[i], mode, layerIdx, curMaxSize);
+    }
+    sortPop(pop);
+    copyInd(layerBest, pop[0]);
+    let stagnateGen = 0;
+
+    // [GA Step 6: Generational Update Loop]
+    for (let gen = 0; gen < MAX_GENS_PER_LAYER; gen++) {
+      const prevBestFit = layerBest.fitness;
+
+      for (let i = 0; i < ELITE_COUNT; i++) copyInd(nextPop[i], pop[i]);
+
+      const offspringEnd = POP_SIZE - IMMIGRANT_COUNT;
+      for (let i = ELITE_COUNT; i < offspringEnd; i++) {
+        const p1 = tournamentSelect(pop);
+        const p2 = tournamentSelect(pop);
+        const child = nextPop[i];
+        crossoverInto(child, p1, p2, curMaxSize);
+        mutateInPlace(child, gen, curMaxSize);
+        evaluateIndividual(child);
+      }
+
+      for (let i = offspringEnd; i < POP_SIZE; i++) {
+        fillRandomIndividual(
+          nextPop[i],
+          i === offspringEnd ? "hotspot" : "error",
+          layerIdx,
+          curMaxSize
+        );
+      }
+
+      sortPop(nextPop);
+      const tmp = pop; pop = nextPop; nextPop = tmp;
+
+      if (pop[0].fitness > layerBest.fitness) copyInd(layerBest, pop[0]);
+
+      if (layerBest.fitness <= prevBestFit * 1.005 + 1e-6) {
+        stagnateGen++;
+        if (stagnateGen >= LAYER_STAGNATE_GENS) break;
+      } else {
+        stagnateGen = 0;
+      }
+    }
+
+    // [GA Step 7: Deterministic Stopping & Best-So-Far Tracking]
+    if (layerBest.fitness <= 0 && layers.length > 0) {
+      globalStagnate++;
+      if (globalStagnate >= GLOBAL_STAGNATE_LAYERS) break;
+      continue;
+    }
+
+    const errBefore = grid.totalErr;
+    const realDeltaE = applyLayerToGrid(grid, layerBest);
+    layers.push({
+      x: layerBest.x,
+      y: layerBest.y,
+      size: layerBest.size,
+      angle: layerBest.angle,
+      rgb: [layerBest.r, layerBest.g, layerBest.b],
+      opacity: layerBest.opacity,
+    });
+
+    if (grid.totalErr < bestTotalErr) {
+      bestTotalErr = grid.totalErr;
+      bestLayerCount = layers.length;
+    }
+
+    const relGain = errBefore > 0 ? -realDeltaE / errBefore : 0;
+    const workRmse = Math.sqrt(grid.totalErr / (grid.nPix * 3));
+    if ((relGain < 0.0002 && layers.length >= 24) || (workRmse < 3.5 && relGain < 0.003)) {
+      globalStagnate++;
+      if (globalStagnate >= GLOBAL_STAGNATE_LAYERS) break;
+    } else {
+      globalStagnate = 0;
+    }
+
+    if (reportProgress && ((layerIdx + 1) % 16 === 0 || layerIdx === maxLayers - 1)) {
+      const approxQ = grid.e0 > 0 ? 1 - grid.totalErr / grid.e0 : null;
+      self.postMessage({
+        progress: true,
+        layer: layerIdx + 1,
+        maxLayers,
+        stage: layerIdx < coarseSwitchLayer ? 1 : 2,
+        approxQ,
+      });
+    }
+
+    if (grid.totalErr <= 1e-6) break;
+  }
+
+  if (bestLayerCount > 0) return layers.slice(0, bestLayerCount);
+  return layers.length > 0 ? layers : [{
+    x: clamp(w * 0.5, 0, xMax),
+    y: clamp(h * 0.5, 0, yMax),
+    size: minSize,
+    angle: 0,
+    rgb: [Math.round(grid.meanR), Math.round(grid.meanG), Math.round(grid.meanB)],
+    opacity: 1,
+  }];
+}
+
+self.onmessage = async ({ data }) => {
+  try {
+    const layers = await fit(data);
+    self.postMessage({ layers });
+  } catch (err) {
+    self.postMessage({ error: err && err.message ? err.message : String(err) });
+  }
+};
+  </script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const inputA = $("input-a");
+      const inputB = $("input-b");
+      const demo = $("demo");
+      if (location.protocol === "file:") {
+        demo.hidden = true;
+        $("offline").hidden = true;
+        demo.nextElementSibling.textContent = "示例文件在 fig 文件夹中，A 请选择 drop.svg，B 请选择 cartoon.png。";
+      }
+      demo.onclick = async () => {
+        if (isRunning) return;
+        demo.disabled = true;
+        try {
+          const files = await Promise.all(["drop.svg","cartoon.png"].map(async name => {
+            const response = await fetch("./fig/" + name);
+            if (!response.ok) throw Error();
+            const blob = await response.blob();
+            return new File([blob], name, {type:blob.type});
+          }));
+          if (isRunning) return;
+          [inputA,inputB].forEach((input,i) => {
+            const dt = new DataTransfer();
+            dt.items.add(files[i]);
+            input.files = dt.files;
+            input.dispatchEvent(new Event("change"));
+          });
+        } catch { setStatus("error","示例加载失败，请重试或手动选择图片。"); }
+        finally { demo.disabled = false; }
+      };
+      const seedInput = $("seed");
+      const textureInput = $("texture-strength");
+      const textureVal = $("texture-val");
+      const maxLayersSelect = $("max-layers");
+      const minSizeDenomSelect = $("min-size-denom");
+      const runBtn = $("run");
+      const exportJsonBtn = $("export-json");
+      const exportPngBtn = $("export-png");
+      const statusEl = $("status");
+
+      const metaA = $("meta-a");
+      const metaB = $("meta-b");
+      const stampDim = $("stamp-dim");
+      const targetDim = $("target-dim");
+      const resultDim = $("result-dim");
+      const metricQ = $("metric-q");
+      const metricRmse = $("metric-rmse");
+      const metricLayers = $("metric-layers");
+      const metricMs = $("metric-ms");
+      const progressFill = $("progress-fill");
+
+      const canvasA = $("canvas-a");
+      const canvasB = $("canvas-b");
+      const canvasOut = $("canvas-out");
+      const phA = $("ph-a");
+      const phB = $("ph-b");
+      const phOut = $("ph-out");
+
+      const workerSource = $("ga-worker-src").textContent;
+      const workerBlobUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+
+      let stampState = null;   // { aw, ah, alpha, luma, origW, origH }
+      let targetState = null;  // { w, h, target, origW, origH }
+      let activeWorker = null;
+      let loadSeqA = 0;
+      let loadSeqB = 0;
+      let runSeq = 0;
+      let isRunning = false;
+      let errorA = null;
+      let errorB = null;
+
+      let jsonUrl = null;
+      let pngUrl = null;
+      let lastSeed = 17;
+
+      function getTextureStrength() {
+        return Number(textureInput.value) / 100;
+      }
+
+      function setStatus(state, text) {
+        statusEl.dataset.state = state;
+        statusEl.textContent = text;
+      }
+
+      function clearExports() {
+        if (jsonUrl) { URL.revokeObjectURL(jsonUrl); jsonUrl = null; }
+        if (pngUrl) { URL.revokeObjectURL(pngUrl); pngUrl = null; }
+        exportJsonBtn.disabled = true;
+        exportPngBtn.disabled = true;
+      }
+
+      function stopActiveWorker() {
+        if (activeWorker) {
+          activeWorker.terminate();
+          activeWorker = null;
+        }
+        isRunning = false;
+      }
+
+      function updateRunAvailability() {
+        runBtn.disabled = isRunning || !stampState || !targetState;
+      }
+
+      // Luminance-modulated exact renderer (Option 1: C' = round((1-a)*C + a*L_eff*rgb))
+      function renderExact(p, layers, textureStrength) {
+        const { w, h, aw, ah, alpha, luma } = p;
+        const img = new Uint8Array(3 * w * h).fill(255);
+        for (const v of layers) {
+          const c = Math.cos(v.angle), s = Math.sin(v.angle), k = Math.max(aw, ah) / v.size;
+          const radius = Math.hypot(aw, ah) / (2 * k) + 1;
+          for (let y = Math.max(0, Math.floor(v.y - radius)); y < Math.min(h, v.y + radius); y++) {
+            for (let x = Math.max(0, Math.floor(v.x - radius)); x < Math.min(w, v.x + radius); x++) {
+              const dx = x + 0.5 - v.x, dy = y + 0.5 - v.y;
+              const u = Math.floor((dx * c + dy * s) * k + aw / 2);
+              const t = Math.floor((-dx * s + dy * c) * k + ah / 2);
+              if (u < 0 || u >= aw || t < 0 || t >= ah) continue;
+              const sIdx = t * aw + u;
+              const a = alpha[sIdx] * v.opacity / 255;
+              if (a === 0) continue;
+              const lumEff = 1 - textureStrength * (1 - luma[sIdx]);
+              const wp = a * lumEff;
+              const oma = 1 - a;
+              const base = (y * w + x) * 3;
+              for (let j = 0; j < 3; j++) {
+                img[base + j] = Math.round(img[base + j] * oma + v.rgb[j] * wp);
+              }
+            }
+          }
+        }
+        return img;
+      }
+
+      function computeScore(img, b) {
+        const sum = [0, 0, 0];
+        let e = 0, e0 = 0;
+        for (let i = 0; i < b.length; i++) sum[i % 3] += b[i];
+        const mean = sum.map((v) => v / (b.length / 3));
+        for (let i = 0; i < b.length; i++) {
+          e += (img[i] - b[i]) ** 2;
+          e0 += (b[i] - mean[i % 3]) ** 2;
+        }
+        return { Q: e0 ? 1 - e / e0 : null, RMSE: Math.sqrt(e / b.length) };
+      }
+
+      async function decodeImageFile(file, isTarget) {
+        const objUrl = URL.createObjectURL(file);
+        try {
+          const img = new Image();
+          img.src = objUrl;
+          await img.decode();
+
+          let natW = img.naturalWidth;
+          let natH = img.naturalHeight;
+
+          if ((natW === 0 || natH === 0) && file.type === "image/svg+xml") {
+            const text = await file.text();
+            const vb = text.match(/viewBox\s*=\s*["']\s*[\d.+-]+\s+[\d.+-]+\s+([\d.+-]+)\s+([\d.+-]+)\s*["']/i);
+            if (vb) {
+              natW = Math.max(1, Math.round(parseFloat(vb[1])));
+              natH = Math.max(1, Math.round(parseFloat(vb[2])));
+            }
+          }
+          if (!natW || !natH) {
+            throw new Error("无法解析图像固有尺寸，请确认文件格式有效。");
+          }
+
+          const scale = isTarget ? Math.min(1, 512 / Math.max(natW, natH)) : 1;
+          const w = Math.max(1, Math.round(natW * scale));
+          const h = Math.max(1, Math.round(natH * scale));
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          if (isTarget) {
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 0, w, h);
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          return { w, h, origW: natW, origH: natH, data: ctx.getImageData(0, 0, w, h).data };
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      }
+
+      // Draw stamp preview showing extracted luminance texture modulated by current strength
+      function drawStampPreview() {
+        if (!stampState) return;
+        const { aw, ah, alpha, luma } = stampState;
+        const gamma = getTextureStrength();
+        canvasA.width = aw;
+        canvasA.height = ah;
+        const ctx = canvasA.getContext("2d");
+        const id = ctx.createImageData(aw, ah);
+        for (let i = 0; i < aw * ah; i++) {
+          const lumEff = 1 - gamma * (1 - luma[i]);
+          const v = Math.round(245 * lumEff);
+          id.data[4 * i] = v;
+          id.data[4 * i + 1] = v;
+          id.data[4 * i + 2] = v;
+          id.data[4 * i + 3] = alpha[i];
+        }
+        ctx.putImageData(id, 0, 0);
+        canvasA.hidden = false;
+        phA.hidden = true;
+      }
+
+      function drawRgbCanvas(cv, ph, w, h, rgb) {
+        cv.width = w;
+        cv.height = h;
+        const ctx = cv.getContext("2d");
+        const id = ctx.createImageData(w, h);
+        const d = id.data;
+        const n = w * h;
+        for (let i = 0; i < n; i++) {
+          const p3 = i * 3;
+          const p4 = i * 4;
+          d[p4] = rgb[p3];
+          d[p4 + 1] = rgb[p3 + 1];
+          d[p4 + 2] = rgb[p3 + 2];
+          d[p4 + 3] = 255;
+        }
+        ctx.putImageData(id, 0, 0);
+        cv.hidden = false;
+        ph.hidden = true;
+      }
+
+      function refreshIdleStatus() {
+        if (errorA) {
+          setStatus("error", errorA);
+        } else if (errorB) {
+          setStatus("error", errorB);
+        } else if (stampState && targetState) {
+          setStatus("idle", "输入就绪，点击“开始拟合”运行遗传算法");
+        } else if (stampState) {
+          setStatus("idle", "已加载印章 A，请继续上传目标图 B");
+        } else if (targetState) {
+          setStatus("idle", "已加载目标图 B，请继续上传透明印章 A");
+        } else {
+          setStatus("idle", "请上传透明印章 A 与目标图像 B");
+        }
+      }
+
+      textureInput.addEventListener("input", () => {
+        textureVal.textContent = `${textureInput.value}%`;
+        drawStampPreview();
+      });
+
+      inputA.addEventListener("change", async () => {
+        const seq = ++loadSeqA;
+        stopActiveWorker();
+        clearExports();
+        progressFill.style.width = "0%";
+        stampState = null;
+        errorA = null;
+        updateRunAvailability();
+
+        const file = inputA.files && inputA.files[0];
+        if (!file) {
+          metaA.textContent = "未加载";
+          stampDim.textContent = "-";
+          canvasA.hidden = true;
+          phA.hidden = false;
+          phA.textContent = "等待上传印章 A";
+          refreshIdleStatus();
+          return;
+        }
+
+        try {
+          const A = await decodeImageFile(file, false);
+          if (seq !== loadSeqA) return;
+
+          let left = A.w, right = -1, top = A.h, bottom = -1;
+          for (let y = 0; y < A.h; y++) {
+            for (let x = 0; x < A.w; x++) {
+              if (A.data[4 * (y * A.w + x) + 3]) {
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < top) top = y;
+                if (y > bottom) bottom = y;
+              }
+            }
+          }
+
+          if (right < 0) {
+            errorA = "印章 A 为全透明图像（未检测到非零 alpha 像素），请更换印章图片。";
+            metaA.textContent = "全透明无效";
+            stampDim.textContent = "0×0";
+            canvasA.hidden = true;
+            phA.hidden = false;
+            phA.textContent = "印章 A 全透明，请换图";
+            updateRunAvailability();
+            setStatus("error", errorA);
+            return;
+          }
+
+          const aw = right - left + 1;
+          const ah = bottom - top + 1;
+          const alpha = new Uint8Array(aw * ah);
+          const rawLuma = new Float32Array(aw * ah);
+          const opaqueLumas = [];
+
+          for (let y = 0; y < ah; y++) {
+            for (let x = 0; x < aw; x++) {
+              const src4 = 4 * ((top + y) * A.w + left + x);
+              const a = A.data[src4 + 3];
+              const o = y * aw + x;
+              alpha[o] = a;
+              const yVal = 0.299 * A.data[src4] + 0.587 * A.data[src4 + 1] + 0.114 * A.data[src4 + 2];
+              rawLuma[o] = yVal;
+              if (a >= 32) opaqueLumas.push(yVal);
+            }
+          }
+
+          if (opaqueLumas.length === 0) {
+            for (let i = 0; i < alpha.length; i++) {
+              if (alpha[i] > 0) opaqueLumas.push(rawLuma[i]);
+            }
+          }
+          opaqueLumas.sort((u, v) => u - v);
+          const refLuma = opaqueLumas[Math.min(opaqueLumas.length - 1, Math.floor(opaqueLumas.length * 0.95))];
+
+          const luma = new Float32Array(aw * ah);
+          if (refLuma <= 2) {
+            // Pure-black silhouette stamp: degrade gracefully to uniform 1.0
+            luma.fill(1);
+          } else {
+            const invRef = 1 / refLuma;
+            for (let i = 0; i < luma.length; i++) {
+              const v = rawLuma[i] * invRef;
+              luma[i] = v > 1 ? 1 : v;
+            }
+          }
+
+          stampState = { aw, ah, alpha, luma, origW: A.origW, origH: A.origH };
+          metaA.textContent = `${aw}×${ah}`;
+          stampDim.textContent = `${aw}×${ah}`;
+          drawStampPreview();
+          updateRunAvailability();
+          refreshIdleStatus();
+        } catch (err) {
+          if (seq !== loadSeqA) return;
+          errorA = `印章 A 加载失败：${err && err.message ? err.message : String(err)}`;
+          metaA.textContent = "加载失败";
+          stampDim.textContent = "-";
+          canvasA.hidden = true;
+          phA.hidden = false;
+          phA.textContent = "印章 A 加载失败";
+          updateRunAvailability();
+          setStatus("error", errorA);
+        }
+      });
+
+      inputB.addEventListener("change", async () => {
+        const seq = ++loadSeqB;
+        stopActiveWorker();
+        clearExports();
+        progressFill.style.width = "0%";
+        targetState = null;
+        errorB = null;
+        updateRunAvailability();
+
+        const file = inputB.files && inputB.files[0];
+        if (!file) {
+          metaB.textContent = "未加载";
+          targetDim.textContent = "-";
+          canvasB.hidden = true;
+          phB.hidden = false;
+          refreshIdleStatus();
+          return;
+        }
+
+        try {
+          const B = await decodeImageFile(file, true);
+          if (seq !== loadSeqB) return;
+
+          const target = new Uint8Array(B.w * B.h * 3);
+          for (let i = 0; i < target.length; i++) {
+            target[i] = B.data[4 * Math.floor(i / 3) + (i % 3)];
+          }
+
+          targetState = { w: B.w, h: B.h, target, origW: B.origW, origH: B.origH };
+          metaB.textContent = `${B.w}×${B.h}`;
+          targetDim.textContent = `${B.w}×${B.h}`;
+          drawRgbCanvas(canvasB, phB, B.w, B.h, target);
+          updateRunAvailability();
+          refreshIdleStatus();
+        } catch (err) {
+          if (seq !== loadSeqB) return;
+          errorB = `目标图 B 加载失败：${err && err.message ? err.message : String(err)}`;
+          metaB.textContent = "加载失败";
+          targetDim.textContent = "-";
+          canvasB.hidden = true;
+          phB.hidden = false;
+          phB.textContent = "目标图 B 加载失败";
+          updateRunAvailability();
+          setStatus("error", errorB);
+        }
+      });
+
+      function parseSeed() {
+        const raw = seedInput.value.trim();
+        if (!/^-?\d+$/.test(raw)) throw new Error("随机种子必须为整数。");
+        const n = Number(raw);
+        if (!Number.isSafeInteger(n)) throw new Error("随机种子超出安全整数范围。");
+        return n;
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      exportJsonBtn.addEventListener("click", () => {
+        if (!jsonUrl) return;
+        triggerDownload(jsonUrl, `ga-fit-seed-${lastSeed}.json`);
+      });
+
+      exportPngBtn.addEventListener("click", () => {
+        if (!pngUrl) return;
+        triggerDownload(pngUrl, `ga-fit-seed-${lastSeed}.png`);
+      });
+
+      runBtn.addEventListener("click", () => {
+        if (!stampState || !targetState || isRunning) return;
+
+        setStatus("running", "正在运行两阶段遗传算法拟合...");
+        clearExports();
+        progressFill.style.width = "3%";
+
+        let seed;
+        try {
+          seed = parseSeed();
+        } catch (err) {
+          setStatus("error", err.message);
+          progressFill.style.width = "0%";
+          return;
+        }
+
+        const textureStrength = getTextureStrength();
+        const maxLayers = Number(maxLayersSelect.value) || 512;
+        const minSizeDenom = Number(minSizeDenomSelect.value) || 128;
+
+        const myRun = ++runSeq;
+        stopActiveWorker();
+        isRunning = true;
+        updateRunAvailability();
+        lastSeed = seed;
+
+        const problem = {
+          w: targetState.w,
+          h: targetState.h,
+          aw: stampState.aw,
+          ah: stampState.ah,
+          alpha: stampState.alpha,
+          luma: stampState.luma,
+          target: targetState.target,
+        };
+
+        const t0 = performance.now();
+        let worker;
+        try {
+          worker = new Worker(workerBlobUrl);
+        } catch (err) {
+          isRunning = false;
+          updateRunAvailability();
+          setStatus("error", `无法启动 Web Worker：${err && err.message ? err.message : String(err)}`);
+          return;
+        }
+        activeWorker = worker;
+
+        worker.onerror = (ev) => {
+          if (myRun !== runSeq) return;
+          stopActiveWorker();
+          updateRunAvailability();
+          progressFill.style.width = "0%";
+          setStatus("error", `搜索出错：${ev.message || "Worker 异常"}`);
+        };
+
+        worker.onmessage = async (ev) => {
+          if (myRun !== runSeq) return;
+          const msg = ev.data;
+          if (!msg) return;
+
+          if (msg.progress) {
+            const pct = Math.min(96, Math.round((msg.layer / msg.maxLayers) * 92) + 4);
+            progressFill.style.width = `${pct}%`;
+            const stageLabel = msg.stage === 1 ? "阶段1·铺底" : "阶段2·高分精修";
+            const qStr = msg.approxQ !== null && Number.isFinite(msg.approxQ)
+              ? ` · 估计 Q ≈ ${msg.approxQ.toFixed(3)}`
+              : "";
+            statusEl.textContent = `${stageLabel} ${msg.layer}/${msg.maxLayers}${qStr}`;
+            return;
+          }
+
+          if (msg.error) {
+            stopActiveWorker();
+            updateRunAvailability();
+            progressFill.style.width = "0%";
+            setStatus("error", `搜索出错：${msg.error}`);
+            return;
+          }
+
+          try {
+            const layers = msg.layers;
+            const img = renderExact(problem, layers, textureStrength);
+            const scores = computeScore(img, problem.target);
+
+            drawRgbCanvas(canvasOut, phOut, problem.w, problem.h, img);
+            resultDim.textContent = `${problem.w}×${problem.h}`;
+
+            const doc = {
+              w: problem.w,
+              h: problem.h,
+              seed,
+              mode: "luminance-multiply",
+              textureStrength,
+              layers,
+            };
+            const jsonBlob = new Blob([JSON.stringify(doc)], { type: "application/json" });
+            const pngBlob = await new Promise((resolve, reject) => {
+              canvasOut.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error("PNG 编码失败"));
+              }, "image/png");
+            });
+
+            if (myRun !== runSeq) return;
+
+            jsonUrl = URL.createObjectURL(jsonBlob);
+            pngUrl = URL.createObjectURL(pngBlob);
+            exportJsonBtn.disabled = false;
+            exportPngBtn.disabled = false;
+
+            const elapsed = performance.now() - t0;
+            metricQ.textContent = scores.Q === null ? "N/A (恒色)" : scores.Q.toFixed(4);
+            metricRmse.textContent = scores.RMSE.toFixed(2);
+            metricLayers.textContent = String(layers.length);
+            metricMs.textContent = `${elapsed.toFixed(0)} ms`;
+            progressFill.style.width = "100%";
+
+            stopActiveWorker();
+            updateRunAvailability();
+            const qSummary = scores.Q === null ? `RMSE = ${scores.RMSE.toFixed(2)}` : `Q = ${scores.Q.toFixed(4)}, RMSE = ${scores.RMSE.toFixed(2)}`;
+            setStatus("done", `拟合完成（${layers.length} 层，${qSummary}，耗时 ${elapsed.toFixed(0)} ms）`);
+          } catch (err) {
+            if (myRun !== runSeq) return;
+            stopActiveWorker();
+            updateRunAvailability();
+            progressFill.style.width = "0%";
+            setStatus("error", `渲染或导出准备失败：${err && err.message ? err.message : String(err)}`);
+          }
+        };
+
+        worker.postMessage({
+          w: problem.w,
+          h: problem.h,
+          aw: problem.aw,
+          ah: problem.ah,
+          alpha: problem.alpha,
+          luma: problem.luma,
+          target: problem.target,
+          seed,
+          textureStrength,
+          maxLayers,
+          minSizeRatio: 1 / minSizeDenom,
+          reportProgress: true,
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
